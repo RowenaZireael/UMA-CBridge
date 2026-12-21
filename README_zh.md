@@ -1,24 +1,24 @@
-# UMA-CBridge
+# UMA-CBridge 1.01
 
 [English](README.md)
 
 UMA-CBridge 为 Meta FAIR Chemistry 的 **UMA 机器学习势**提供 Gaussian、ORCA、AMBER、CREST 和 i-PI 接口，用于几何优化、分子动力学和构象采样。
 
-**C wrapper 与常驻 UMA 服务器显著减少接口调用和通信耗时。** 已有接口如 [ORCA_wrapper_UMA](https://github.com/leforesb/ORCA_wrapper_UMA)、[umas](https://github.com/npe1011/umas) 使用 Python wrapper；本项目用编译后的 C 客户端传输二进制数据，省去每次启动 Python 和导入依赖的开销。作者实测表明相比于 python wrapper 本接口在MD、NEB、构象采样、结构优化等任务中可节省大量时间。
+**C wrapper 与常驻 UMA 服务器显著减少接口调用和通信耗时。** 已有接口如 [ORCA_wrapper_UMA](https://github.com/leforesb/ORCA_wrapper_UMA)、[umas](https://github.com/npe1011/umas) 使用 Python wrapper；本项目用编译后的 C 客户端传输二进制数据，省去每次启动 Python 和导入依赖的开销。作者实测显示，重复调用可节省大量时间。
 
-**AMBER 和 CREST 使用 C 编写的伪 ORCA**：冒充 ORCA 接收调用，以 `.engrad` 文件返回 UMA 能量和梯度。
+**AMBER 和 CREST 使用 C 编写的伪 ORCA**：冒充 ORCA 接收调用，以 `.engrad` 文件返回 UMA 能量和梯度。Gaussian 和 ORCA 分别使用 External 和 ExtOpt 接口。`UMA_server.py` 加载一次 UMA，通过 FAIRChem 的 `omol` 任务计算，同时提供 i-PI 力客户端。
 
 UMA：[官方文档](https://facebookresearch.github.io/fairchem/) · [源码](https://github.com/facebookresearch/fairchem) · [模型权重](https://huggingface.co/facebook/UMA)。使用 UMA 请引用 Brandon M. Wood 等人的 [*UMA: A Family of Universal Models for Atoms*](https://arxiv.org/abs/2506.23971)，arXiv:2506.23971（2025）。
 
 ## 文件与编译
 
 ```text
-UMA_server.py       服务器
+UMA_server.py       服务器和 i-PI 客户端
 wrappers/           Gaussian、ORCA、AMBER、CREST 的 C 源码与可执行文件
 examples/           各接口输入示例
-Makefile            编译四个 C wrapper
+Makefile            编译 C wrapper
 requirements.txt    Python 依赖版本参考
-LICENSE             MIT 许可证
+LICENSE             MIT + NO CLAUDE 许可证（MITNC-1.0）
 ```
 
 按 [UMA 官方文档](https://facebookresearch.github.io/fairchem/)部署环境并下载权重。在 Linux 上使用 C11 编译器和 `make` 编译 wrapper：
@@ -71,14 +71,17 @@ wrapper 返回能量、梯度和有限差分 Hessian。Gaussian 的偶极矩、�
 
 ## ORCA ExtOpt
 
-将 `examples/orca/water.inp` 中的 `ProgExt` 改为 `wrappers/orca/orca_uma` 的绝对路径，再运行 ORCA：
+ORCA 6 和 7 共用一个 wrapper。将[水分子单点能输入](examples/orca/water.inp)中的 `ProgExt` 设为 `wrappers/orca/orca_uma` 的绝对路径。启动 UMA 服务器后，从项目根目录运行示例。
 
 ```bash
 cd examples/orca
 /absolute/path/to/orca water.inp > water.out
 ```
 
-参见 [ORCA ExtOpt 手册](https://www.faccts.de/docs/orca/6.1/manual/contents/structurereactivity/optimizations.html#external-optimizers)。
+- **ORCA 6** 请求能量，按需请求梯度。计算振动频率时使用 `! ExtOpt NumFreq`，由 ORCA 对梯度做差分得到 Hessian。[ORCA 6 ExtOpt 手册](https://www.faccts.de/docs/orca/6.1/manual/contents/structurereactivity/optimizations.html#optimizing-with-external-methods)
+- **ORCA 7** 还可以通过 `! ExtOpt Freq` 直接请求 Hessian。UMA 服务器以 `HESSIAN_STEP`（Å）为步长对力做中心差分，wrapper 将笛卡尔矩阵以 Eh/Bohr² 写入 `*_EXT.hess`。[水分子频率输入](examples/orca/water_freq.inp) · [ORCA 7 ExtOpt 手册](https://www.faccts.de/docs/orca/7.0/manual/contents/structurereactivity/optimizations.html#hessian-file)
+
+UMA 服务器不支持外部点电荷。
 
 ## AMBER：C 编写的伪 ORCA
 
@@ -146,4 +149,4 @@ python UMA_server.py --ipi \
 
 Yuchen Zhou. [UMA-CBridge](https://github.com/RowenaZireael/UMA-CBridge)。引用信息见 [CITATION.cff](CITATION.cff)。
 
-Copyright (c) 2026 Yuchen Zhou（[RowenaZireael](https://github.com/RowenaZireael)）。[MIT 许可证](LICENSE)。
+Copyright (c) 2026 Yuchen Zhou（[RowenaZireael](https://github.com/RowenaZireael)）。[MIT + NO CLAUDE 许可证（MITNC-1.0）](LICENSE)。

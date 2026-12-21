@@ -1,4 +1,4 @@
-# UMA-CBridge
+# UMA-CBridge 1.01
 
 [中文说明](README_zh.md)
 
@@ -6,19 +6,19 @@ UMA-CBridge connects Meta FAIR Chemistry's **UMA machine-learning potential** to
 
 **C wrappers and a resident UMA server reduce interface and communication overhead.** Existing interfaces such as [ORCA_wrapper_UMA](https://github.com/leforesb/ORCA_wrapper_UMA) and [umas](https://github.com/npe1011/umas) use Python wrappers. Here, compiled C clients exchange binary data with the server, saving repeated Python startup and import time. The author has measured substantial savings in repeated calls.
 
-**AMBER and CREST use fake ORCA executables written in C.** They impersonate ORCA and return UMA energies and gradients as `.engrad` files. Gaussian and ORCA use their External and ExtOpt interfaces. 
+**AMBER and CREST use fake ORCA executables written in C.** They impersonate ORCA and return UMA energies and gradients as `.engrad` files. Gaussian and ORCA use their External and ExtOpt interfaces. `UMA_server.py` loads UMA once with FAIRChem's `omol` task and also provides the i-PI force client.
 
 UMA: [official documentation](https://facebookresearch.github.io/fairchem/) · [source](https://github.com/facebookresearch/fairchem) · [model weights](https://huggingface.co/facebook/UMA). Cite Brandon M. Wood et al., [*UMA: A Family of Universal Models for Atoms*](https://arxiv.org/abs/2506.23971), arXiv:2506.23971 (2025).
 
 ## Files and build
 
 ```text
-UMA_server.py       Server 
+UMA_server.py       Server and i-PI client
 wrappers/           C sources and executables for Gaussian, ORCA, AMBER, CREST
 examples/           Inputs for each interface
-Makefile            Builds the four C wrappers
+Makefile            Builds the C wrappers
 requirements.txt    Reference Python dependency versions
-LICENSE             MIT license
+LICENSE             MIT + NO CLAUDE License (MITNC-1.0)
 ```
 
 Set up UMA using the [official documentation](https://facebookresearch.github.io/fairchem/) and download its weights. On Linux, compile the wrappers with a C11 compiler and `make`:
@@ -71,14 +71,17 @@ The wrapper returns energy, gradients, and finite-difference Hessians. Gaussian 
 
 ## ORCA ExtOpt
 
-Set `ProgExt` in `examples/orca/water.inp` to the absolute path of `wrappers/orca/orca_uma`, then run ORCA:
+ORCA 6 and 7 use the same executable. Set `ProgExt` to the absolute path of `wrappers/orca/orca_uma` in the [water single-point input](examples/orca/water.inp). With the UMA server running, run the example from the repository root.
 
 ```bash
 cd examples/orca
 /absolute/path/to/orca water.inp > water.out
 ```
 
-See the [ORCA ExtOpt manual](https://www.faccts.de/docs/orca/6.1/manual/contents/structurereactivity/optimizations.html#external-optimizers).
+- **ORCA 6** requests energy and, when needed, gradients. For vibrational frequencies use `! ExtOpt NumFreq`. ORCA computes the Hessian by differencing the gradients. [ORCA 6 ExtOpt manual](https://www.faccts.de/docs/orca/6.1/manual/contents/structurereactivity/optimizations.html#optimizing-with-external-methods)
+- **ORCA 7** can also request the Hessian directly with `! ExtOpt Freq`. The UMA server computes it by central differences of forces using `HESSIAN_STEP` (Å). The wrapper writes the Cartesian matrix to `*_EXT.hess` in Eh/Bohr². [Water frequency input](examples/orca/water_freq.inp) · [ORCA 7 ExtOpt manual](https://www.faccts.de/docs/orca/7.0/manual/contents/structurereactivity/optimizations.html#hessian-file)
+
+The UMA server does not support external point charges.
 
 ## AMBER: a fake ORCA written in C
 
@@ -146,4 +149,4 @@ If UMA-CBridge contributes to your research, please cite this software:
 
 Yuchen Zhou. [UMA-CBridge](https://github.com/RowenaZireael/UMA-CBridge). Citation metadata: [CITATION.cff](CITATION.cff).
 
-Copyright (c) 2026 Yuchen Zhou ([RowenaZireael](https://github.com/RowenaZireael)). [MIT license](LICENSE).
+Copyright (c) 2026 Yuchen Zhou ([RowenaZireael](https://github.com/RowenaZireael)). [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE).
